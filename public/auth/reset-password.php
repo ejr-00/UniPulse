@@ -1,0 +1,12 @@
+<?php
+require_once __DIR__.'/../../app/includes/auth.php';
+$token=(string)($_GET['token']??$_POST['token']??''); $error=''; $valid=false;
+if(preg_match('/^[a-f0-9]{64}$/',$token)){ $q=db()->prepare('SELECT id,user_id FROM password_resets WHERE token_hash=? AND expires_at>NOW() LIMIT 1'); $q->execute([hash('sha256',$token)]); $reset=$q->fetch(); $valid=(bool)$reset; }
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ verify_csrf(); $password=$_POST['password']??''; $confirm=$_POST['confirm_password']??'';
+ if(!$valid) $error='This reset link is invalid or has expired.';
+ elseif(strlen($password)<10) $error='Use a password with at least 10 characters.';
+ elseif($password!==$confirm) $error='The passwords do not match.';
+ else{ $hash=password_hash($password,PASSWORD_DEFAULT); db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([$hash,$reset['user_id']]); db()->prepare('DELETE FROM password_resets WHERE user_id=?')->execute([$reset['user_id']]); flash('success','Your password has been reset. Sign in with your new password.'); redirect('auth/login.php'); }
+}
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choose a new password · UniPulse</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="<?=APP_URL?>/assets/css/style.css"></head><body class="auth-body"><div class="auth-card"><a class="brand auth-brand" href="<?=APP_URL?>"><span class="brand-mark">✦</span><span>UniPulse</span></a><div class="auth-heading"><h1>Choose a new password</h1><p>Reset links expire after 30 minutes.</p></div><?php if($error):?><div class="alert alert-error"><?=e($error)?></div><?php endif;?><?php if($valid):?><form method="post" class="form-stack"><input type="hidden" name="csrf" value="<?=csrf_token()?>"><input type="hidden" name="token" value="<?=e($token)?>"><label>New password<input type="password" name="password" minlength="10" required></label><label>Confirm password<input type="password" name="confirm_password" minlength="10" required></label><button class="btn btn-primary btn-full">Update password</button></form><?php else:?><p class="alert alert-error">This reset link is invalid or has expired. Request another one.</p><a class="btn btn-primary btn-full" href="<?=APP_URL?>/auth/forgot-password.php">Request new link</a><?php endif;?></div></body></html>

@@ -1,0 +1,9 @@
+.env
+*.log
+.DS_Store
+Thumbs.db
+/vendor/
+/public/uploads/timetables/*
+!/public/uploads/timetables/.gitkeep
+/public/uploads/lost-found/*
+!/public/uploads/lost-found/.gitkeep

@@ -1,0 +1,6 @@
+<?php
+require_once __DIR__.'/../../app/includes/bootstrap.php';require_once __DIR__.'/../../app/services/AIService.php';require_auth();header('Content-Type: application/json');
+if($_SERVER['REQUEST_METHOD']!=='POST'){http_response_code(405);echo json_encode(['error'=>'Method not allowed']);exit;}
+$input=json_decode(file_get_contents('php://input'),true)?:[];if(!hash_equals(csrf_token(),$input['csrf']??'')){http_response_code(419);echo json_encode(['error'=>'Session expired. Refresh and try again.']);exit;}
+$id=(int)($input['email_id']??0);$s=db()->prepare('SELECT * FROM email_messages WHERE id=? AND user_id=?');$s->execute([$id,current_user()['id']]);$email=$s->fetch();if(!$email){http_response_code(404);echo json_encode(['error'=>'Email not found.']);exit;}
+try{$analysis=(new AIService())->analyzeEmail((string)$email['subject'],(string)$email['sender'],(string)$email['body_preview']);$s=db()->prepare('UPDATE email_messages SET category=?,extracted_data=?,processed_at=NOW() WHERE id=? AND user_id=?');$s->execute([in_array($analysis['category']??'', ['academic','event','opportunity','announcement','action_required','other'],true)?$analysis['category']:'other',json_encode($analysis),$id,current_user()['id']]);echo json_encode(['analysis'=>$analysis]);}catch(Throwable $e){http_response_code(503);echo json_encode(['error'=>$e->getMessage()]);}
